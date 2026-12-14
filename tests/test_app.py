@@ -503,3 +503,39 @@ def test_customer_login_added_by_mistake_can_be_made_staff(app, data):
     # His existing session now gets the backend, and the portal sends him there.
     assert j.get("/admin/").status_code == 200
     assert j.get("/portal/").headers["Location"].endswith("/admin/")
+
+
+def test_unpriced_product_shows_contact_us_and_cannot_be_ordered(app, data):
+    valve = Product(sku="V1", name="Urinal Valve", category="Urinal Valves", base_price=D("0"),
+                    description="Self-cleaning piston.\n• 1.0 gpf", image_url="/static/products/x.png")
+    db.session.add(valve)
+    db.session.commit()
+    assert PriceBook(data["a"]).unit_price(valve, 1) is None and PriceBook(data["a"]).tiers(valve) == []
+    c = app.test_client()
+    token = login(c, "a@t.test")
+    page = c.get("/portal/?category=Urinal+Valves").get_data(as_text=True)
+    assert "Contact us for pricing" in page and "$0.00" not in page
+    c.post("/portal/cart/add", data={"product_id": valve.id, "qty": 1, "_csrf": token})
+    cart = c.get("/portal/cart").get_data(as_text=True)
+    assert "Your order is empty" in cart and "doesn&#39;t have a price" in cart
+    # Once the customer gets their own price, it can be ordered at that price
+    # (an unpriced standard list must not pull it down to $0).
+    db.session.add(Price(product_id=valve.id, customer_id=data["a"].id, min_qty=1, price=D("240.00")))
+    db.session.commit()
+    assert PriceBook(data["a"]).unit_price(valve, 1) == D("240.00")
+    assert PriceBook(data["b"]).unit_price(valve, 1) is None
+
+
+def test_product_detail_and_category_filter(app, data):
+    data["soap"].description = "Gentle foaming soap.\n• Refill"
+    db.session.commit()
+    pub = app.test_client()
+    page = pub.get(f"/products/{data['soap'].id}").get_data(as_text=True)
+    assert "Gentle foaming soap." in page and "$20.00" not in page and "Log in" in page
+    listing = pub.get("/products?category=Janitorial").get_data(as_text=True)
+    assert "Hand Soap" in listing and "Product XYZ" not in listing and 'class="count">1<' in listing
+    c = app.test_client()
+    login(c, "b@t.test")
+    page = c.get(f"/products/{data['soap'].id}").get_data(as_text=True)
+    assert "$18.00" in page and "Add to order" in page  # B's 10% discount off $20
+    assert pub.get("/products/99999").status_code == 404

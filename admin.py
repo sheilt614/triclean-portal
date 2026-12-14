@@ -275,7 +275,7 @@ def customer_prices(customer_id):
     own = {(r.product_id, r.min_qty): r for r in Price.query.filter_by(customer_id=customer.id).all()}
     rows = [{
         "product": p,
-        "standard": book.standard_breaks(p)[0][1],
+        "standard": next((price for q, price in book.standard_breaks(p) if q == 1), None),
         "own_unit": own.get((p.id, 1)),
         "own_tiers": [r for (pid, q), r in sorted(own.items(), key=lambda kv: kv[0][1]) if pid == p.id and q > 1],
         "tiers": book.tiers(p),

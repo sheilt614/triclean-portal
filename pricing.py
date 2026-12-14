@@ -13,6 +13,10 @@ highest min_qty at or below that quantity, and the customer pays the LOWER
 of the two. So a special price never leaves a customer paying more than
 the standard bulk price would have been, and the owner controls everything
 by setting either list.
+
+A price of $0 means "not priced yet", never "free": a product whose standard
+price is 0 has no standard price at quantity 1, so customers see "Contact us
+for pricing" and can't order it until staff set a price (standard or theirs).
 """
 from __future__ import annotations
 
@@ -53,26 +57,30 @@ class PriceBook:
         self._discount = Decimal(customer.discount_pct or 0) if customer else Decimal(0)
 
     def standard_breaks(self, product: Product) -> list[tuple[int, Decimal]]:
-        breaks = {1: Decimal(product.base_price)}
+        breaks = {}
+        if Decimal(product.base_price or 0) > 0:
+            breaks[1] = Decimal(product.base_price)
         for min_qty, price in self._standard.get(product.id, []):
-            breaks[min_qty] = Decimal(price)
+            if Decimal(price) > 0:
+                breaks[min_qty] = Decimal(price)
         factor = (Decimal(100) - self._discount) / Decimal(100)
         return sorted((q, _money(p * factor)) for q, p in breaks.items())
 
     def own_breaks(self, product: Product) -> list[tuple[int, Decimal]]:
-        return sorted((q, _money(p)) for q, p in self._own.get(product.id, []))
+        return sorted((q, _money(p)) for q, p in self._own.get(product.id, []) if Decimal(p) > 0)
 
     def has_special_price(self, product: Product) -> bool:
         return bool(self._own.get(product.id)) or self._discount > 0
 
-    def unit_price(self, product: Product, qty: int = 1) -> Decimal:
+    def unit_price(self, product: Product, qty: int = 1) -> Decimal | None:
+        """None when this customer has no price for this quantity yet."""
         qty = max(qty, 1)
         candidates = [
             p for p in (_tier_for(self.standard_breaks(product), qty),
                         _tier_for(self.own_breaks(product), qty))
             if p is not None
         ]
-        return min(candidates)
+        return min(candidates) if candidates else None
 
     def tiers(self, product: Product) -> list[tuple[int, Decimal]]:
         """The customer's effective price at every quantity where it can
@@ -82,6 +90,8 @@ class PriceBook:
         table: list[tuple[int, Decimal]] = []
         for qty in points:
             price = self.unit_price(product, qty)
+            if price is None:
+                continue
             if not table or price < table[-1][1]:
                 table.append((qty, price))
         return table

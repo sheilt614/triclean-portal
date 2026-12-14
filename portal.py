@@ -45,6 +45,14 @@ def _cart_lines(customer):
     for product in sorted(products, key=lambda p: p.name):
         qty = cart[str(product.id)]
         unit = book.unit_price(product, qty)
+        if unit is None:
+            # No price at this quantity (e.g. its price was cleared after it
+            # was added) — it can't be ordered, so it leaves the cart.
+            cart.pop(str(product.id), None)
+            _save_cart(cart)
+            flash(f"{product.name} was removed from your order: it doesn't have a price for "
+                  f"{qty} yet. Contact us for pricing.")
+            continue
         lines.append({"product": product, "qty": qty, "unit_price": unit,
                       "line_total": unit * qty, "tiers": book.tiers(product)})
     return lines
@@ -72,10 +80,11 @@ def catalog():
         query = query.filter(db.or_(Product.name.ilike(like), Product.sku.ilike(like), Product.brand.ilike(like)))
     products = query.order_by(Product.category, Product.name).all()
     book = PriceBook(customer, products)
-    categories = sorted({c for (c,) in db.session.query(Product.category).filter_by(active=True).distinct() if c})
+    from public import _category_counts
     rows = [{"product": p, "tiers": book.tiers(p), "special": book.has_special_price(p)} for p in products]
-    return render_template("portal/catalog.html", rows=rows, categories=categories,
-                           category=category, q=q, cart=_cart())
+    return render_template("portal/catalog.html", rows=rows, categories=_category_counts(),
+                           category=category, q=q, cart=_cart(),
+                           total=Product.query.filter_by(active=True).count())
 
 
 @bp.route("/cart/add", methods=["POST"])
@@ -83,9 +92,12 @@ def catalog():
 def cart_add():
     product = Product.query.filter_by(id=request.form.get("product_id", type=int), active=True).first_or_404()
     qty = _parse_qty(request.form.get("qty", 1))
-    if qty:
-        cart = _cart()
-        cart[str(product.id)] = min(cart.get(str(product.id), 0) + qty, MAX_QTY)
+    cart = _cart()
+    new_qty = min(cart.get(str(product.id), 0) + qty, MAX_QTY)
+    if qty and PriceBook(current_user().customer, [product]).unit_price(product, new_qty) is None:
+        flash(f"{product.name} doesn't have a price for that quantity yet. Contact us for pricing.")
+    elif qty:
+        cart[str(product.id)] = new_qty
         _save_cart(cart)
         flash(f"Added {qty} × {product.name} to your order.")
     return redirect(request.form.get("back") if (request.form.get("back") or "").startswith("/portal") else url_for("portal.catalog"))

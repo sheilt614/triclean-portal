@@ -1,0 +1,17 @@
+{# Category filter: chips on wide screens, a dropdown on phones. Expects
+   categories = [(name, count)], category (selected), total, endpoint, q. #}
+<div class="category-filter">
+  <div class="chips">
+    <a class="chip {{ 'active' if not category }}" href="{{ url_for(endpoint, q=q or None) }}">All <span class="count">{{ total }}</span></a>
+    {% for c, n in categories %}<a class="chip {{ 'active' if c == category }}" href="{{ url_for(endpoint, category=c, q=q or None) }}">{{ c }} <span class="count">{{ n }}</span></a>{% endfor %}
+  </div>
+  <form method="get" class="category-select">
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+    <label for="category-select">Category</label>
+    <select id="category-select" name="category" onchange="this.form.submit()">
+      <option value="">All categories ({{ total }})</option>
+      {% for c, n in categories %}<option value="{{ c }}" {{ 'selected' if c == category }}>{{ c }} ({{ n }})</option>{% endfor %}
+    </select>
+    <noscript><button type="submit" class="small secondary">Filter</button></noscript>
+  </form>
+</div>

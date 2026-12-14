@@ -7,7 +7,8 @@
   {{ csrf_field() }}
   <div class="form-row">
     <div><label for="sku">SKU *</label><input type="text" id="sku" name="sku" value="{{ product.sku or '' }}" required></div>
-    <div><label for="base_price">Standard price (each) *</label><input type="text" id="base_price" name="base_price" value="{{ '%.2f'|format(product.base_price or 0) }}" required></div>
+    <div><label for="base_price">Standard price (each) *</label><input type="text" id="base_price" name="base_price" value="{{ '%.2f'|format(product.base_price or 0) }}" required>
+      <p class="hint">0 = not priced yet: customers see "Contact us for pricing" and can't order it.</p></div>
     <div><label for="unit">Sold as</label><input type="text" id="unit" name="unit" value="{{ product.unit or '' }}" placeholder="e.g. case of 4 x 1 gal"></div>
   </div>
   <label for="name">Name *</label><input type="text" id="name" name="name" value="{{ product.name or '' }}" required>

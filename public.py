@@ -36,6 +36,14 @@ def _categories() -> list[str]:
     return sorted(c for (c,) in rows if c)
 
 
+def _category_counts() -> list[tuple[str, int]]:
+    """(category, number of active products), for the catalog filter."""
+    rows = (db.session.query(Product.category, db.func.count(Product.id))
+            .filter(Product.active.is_(True), Product.category.isnot(None))
+            .group_by(Product.category).all())
+    return sorted((c, n) for c, n in rows if c)
+
+
 @bp.route("/")
 def home():
     return render_template("public/home.html", categories=_categories())
@@ -44,13 +52,31 @@ def home():
 @bp.route("/products")
 def products():
     category = request.args.get("category") or None
+    q = request.args.get("q", "").strip()
     query = Product.query.filter_by(active=True)
     if category:
         query = query.filter_by(category=category)
+    if q:
+        like = f"%{q}%"
+        query = query.filter(db.or_(Product.name.ilike(like), Product.sku.ilike(like), Product.brand.ilike(like)))
     return render_template(
         "public/products.html", products=query.order_by(Product.category, Product.name).all(),
-        categories=_categories(), category=category,
+        categories=_category_counts(), category=category, q=q,
+        total=Product.query.filter_by(active=True).count(),
     )
+
+
+@bp.route("/products/<int:product_id>")
+def product_detail(product_id):
+    """One product: photo, full description, and — for a logged-in customer
+    — their own price and an Add button. Visitors see no prices."""
+    product = Product.query.filter_by(id=product_id, active=True).first_or_404()
+    user = current_user()
+    tiers = None
+    if user and not user.is_admin and user.customer and user.customer.active:
+        from pricing import PriceBook
+        tiers = PriceBook(user.customer, [product]).tiers(product)
+    return render_template("public/product_detail.html", product=product, tiers=tiers)
 
 
 @bp.route("/open-an-account")

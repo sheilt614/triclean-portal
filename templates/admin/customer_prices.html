@@ -10,9 +10,9 @@
     <thead><tr><th>Product</th><th class="num">Standard{% if customer.discount_pct %} less {{ '%g'|format(customer.discount_pct|float) }}%{% endif %}</th><th class="num">Their price</th><th>What they see</th></tr></thead>
     <tbody>{% for r in rows %}{% set p = r.product %}<tr>
       <td><a href="{{ url_for('admin.product_edit', product_id=p.id) }}">{{ p.name }}</a><div class="muted small">{{ p.sku }}{% if p.unit %} · {{ p.unit }}{% endif %}</div></td>
-      <td class="num">{{ r.standard|money }}</td>
+      <td class="num">{{ r.standard|money if r.standard is not none else 'Not priced' }}</td>
       <td class="num"><input type="text" class="price" name="price_{{ p.id }}" value="{{ '%.2f'|format(r.own_unit.price) if r.own_unit else '' }}" placeholder="—" aria-label="{{ customer.name }} price for {{ p.name }}"></td>
-      <td class="small">{% for q, price in r.tiers %}{% if not loop.first %} · {% endif %}{{ q }}+ {{ price|money }}{% endfor %}
+      <td class="small">{% if not r.tiers %}<span class="muted">Contact us for pricing</span>{% endif %}{% for q, price in r.tiers %}{% if not loop.first %} · {% endif %}{{ q }}+ {{ price|money }}{% endfor %}
         {% if r.own_tiers %}<div class="muted">Own tiers: {% for t in r.own_tiers %}{{ t.min_qty }}+ {{ t.price|money }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}</td>
     </tr>{% else %}<tr><td colspan="4" class="muted">No active products yet.</td></tr>{% endfor %}</tbody>
   </table></div>

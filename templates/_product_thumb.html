@@ -1,0 +1,1 @@
+<div class="thumb">{% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">{% else %}{{ (p.category or 'TriClean')[:1] }}{% endif %}</div>

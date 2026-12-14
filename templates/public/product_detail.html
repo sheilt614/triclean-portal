@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} — {{ company.name }}{% endblock %}
+{% block description %}{{ (product.description or product.name)[:155] }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('portal.catalog') if tiers is not none else url_for('public.products', category=product.category) }}">&larr; {{ 'Order products' if tiers is not none else (product.category or 'All products') }}</a></p>
+<div class="grid two product-detail" style="align-items:start;">
+  <div class="card tight product-card">{% with p = product %}{% include "_product_thumb.html" %}{% endwith %}</div>
+  <div>
+    <div class="sku">{% if product.category %}{{ product.category }} · {% endif %}{% if product.brand %}{{ product.brand }} · {% endif %}{{ product.sku }}</div>
+    <h1 style="margin-top:6px;">{{ product.name }}</h1>
+    {% if product.unit %}<p class="muted">Sold as: {{ product.unit }}</p>{% endif %}
+
+    {% if tiers is none %}
+      <div class="card tight" style="background:var(--bg);">
+        <strong>Pricing is set per account.</strong>
+        <p class="small muted" style="margin:4px 0 0;">{% if current_user and current_user.is_admin %}Staff view: customers see their own price here.{% else %}<a href="{{ url_for('public.login', next=request.path) }}">Log in</a> to see your price and order, or <a href="{{ url_for('public.contact') }}">contact us</a> to set up an account.{% endif %}</p>
+      </div>
+    {% elif tiers %}
+      <div class="row" style="gap:8px;"><span class="price-main">{{ tiers[0][1]|money }}</span>{% if tiers[0][0] > 1 %}<span class="muted small">each, from {{ tiers[0][0] }}</span>{% endif %}</div>
+      {% include "_tiers.html" %}
+      <form method="post" action="{{ url_for('portal.cart_add') }}" class="add-row" style="max-width:320px; margin-top:12px;">
+        {{ csrf_field() }}
+        <input type="hidden" name="product_id" value="{{ product.id }}">
+        <input type="hidden" name="back" value="{{ url_for('portal.catalog') }}">
+        <input type="number" name="qty" value="{{ tiers[0][0] }}" min="1" class="qty" aria-label="Quantity">
+        <button type="submit" style="flex:1;">Add to order</button>
+      </form>
+    {% else %}
+      <div class="card tight" style="background:var(--bg);"><strong>Contact us for pricing.</strong>
+        <p class="small muted" style="margin:4px 0 0;">This item doesn't have a price on your account yet. <a href="{{ url_for('public.contact') }}">Send us a message</a> and we'll get you one.</p></div>
+    {% endif %}
+
+    {% if product.description %}
+      <h2 style="margin-top:24px;">Details</h2>
+      <div class="product-description">{{ product.description }}</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

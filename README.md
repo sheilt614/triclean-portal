@@ -34,6 +34,11 @@ as **CSV** and upload it on **Backend → Import / export**:
 2. **Prices** — `customer, sku, min_qty, price` (blank customer = standard list)
 3. **Inventory** — `warehouse, sku, quantity` (+ optional `reorder_point`)
 
+`sample-data/featured-products.csv` has 8 real products from the old
+tricleansupply.com shop (photos in `static/products/`), with no prices.
+A price of 0 means "not priced yet": customers see "Contact us for pricing"
+and can't order it until a standard or customer price is set.
+
 Re-uploading updates rows in place (matched by SKU). If any row has a problem,
 nothing from that file is applied, and the page lists what to fix. Exporting
 first and editing the export is the easiest way to get the format right.
