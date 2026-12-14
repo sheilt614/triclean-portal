@@ -539,3 +539,18 @@ def test_product_detail_and_category_filter(app, data):
     page = c.get(f"/products/{data['soap'].id}").get_data(as_text=True)
     assert "$18.00" in page and "Add to order" in page  # B's 10% discount off $20
     assert pub.get("/products/99999").status_code == 404
+
+
+def test_category_dropdown_multi_select(app, data):
+    db.session.add(Product(sku="UV1", name="Sloan Royal Flushometer", category="Urinal Valves", base_price=D("0")))
+    db.session.commit()
+    pub = app.test_client()
+    both = pub.get("/products?category=Janitorial&category=Urinal+Valves").get_data(as_text=True)
+    assert "Hand Soap" in both and "Sloan Royal Flushometer" in both and "Product XYZ" not in both
+    assert both.count('type="checkbox" name="category"') == 3 and both.count("checked") == 2
+    one = pub.get("/products?category=Urinal+Valves&q=soap").get_data(as_text=True)
+    assert "No products match" in one
+    c = app.test_client()
+    login(c, "a@t.test")
+    page = c.get("/portal/?category=Building+Products&category=Janitorial").get_data(as_text=True)
+    assert "Product XYZ" in page and "Hand Soap" in page and "Sloan Royal Flushometer" not in page

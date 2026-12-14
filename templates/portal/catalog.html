@@ -8,12 +8,8 @@
   </div>
   <a class="btn secondary" href="{{ url_for('portal.cart') }}">View order{% if cart_count %} ({{ cart_count }}){% endif %}</a>
 </div>
-<form class="toolbar" method="get">
-  <input type="search" name="q" value="{{ q }}" placeholder="Search by name, SKU, or brand">
-  {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
-  <button type="submit" class="secondary">Search</button>
-</form>
-{% with endpoint = 'portal.catalog' %}{% include "_category_filter.html" %}{% endwith %}
+
+{% with endpoint = 'portal.catalog', placeholder = 'Search by name, SKU, or brand' %}{% include "_category_filter.html" %}{% endwith %}
 {% if rows %}
 <div class="grid four">
   {% for r in rows %}{% set p = r.product %}

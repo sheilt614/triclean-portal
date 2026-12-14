@@ -70,20 +70,20 @@ def inject_cart_count():
 @customer_required
 def catalog():
     customer = current_user().customer
+    from public import _category_counts, selected_categories
     q = request.args.get("q", "").strip()
-    category = request.args.get("category") or None
+    selected = selected_categories()
     query = Product.query.filter_by(active=True)
-    if category:
-        query = query.filter_by(category=category)
+    if selected:
+        query = query.filter(Product.category.in_(selected))
     if q:
         like = f"%{q}%"
         query = query.filter(db.or_(Product.name.ilike(like), Product.sku.ilike(like), Product.brand.ilike(like)))
     products = query.order_by(Product.category, Product.name).all()
     book = PriceBook(customer, products)
-    from public import _category_counts
     rows = [{"product": p, "tiers": book.tiers(p), "special": book.has_special_price(p)} for p in products]
     return render_template("portal/catalog.html", rows=rows, categories=_category_counts(),
-                           category=category, q=q, cart=_cart(),
+                           selected=selected, q=q, cart=_cart(),
                            total=Product.query.filter_by(active=True).count())
 
 

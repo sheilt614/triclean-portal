@@ -1,17 +1,40 @@
-{# Category filter: chips on wide screens, a dropdown on phones. Expects
-   categories = [(name, count)], category (selected), total, endpoint, q. #}
-<div class="category-filter">
-  <div class="chips">
-    <a class="chip {{ 'active' if not category }}" href="{{ url_for(endpoint, q=q or None) }}">All <span class="count">{{ total }}</span></a>
-    {% for c, n in categories %}<a class="chip {{ 'active' if c == category }}" href="{{ url_for(endpoint, category=c, q=q or None) }}">{{ c }} <span class="count">{{ n }}</span></a>{% endfor %}
-  </div>
-  <form method="get" class="category-select">
-    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
-    <label for="category-select">Category</label>
-    <select id="category-select" name="category" onchange="this.form.submit()">
-      <option value="">All categories ({{ total }})</option>
-      {% for c, n in categories %}<option value="{{ c }}" {{ 'selected' if c == category }}>{{ c }} ({{ n }})</option>{% endfor %}
-    </select>
-    <noscript><button type="submit" class="small secondary">Filter</button></noscript>
-  </form>
+{# Search box + "Categories" dropdown of checkboxes, in one GET form so a
+   search keeps the ticked categories and vice versa. Expects categories =
+   [(name, count)], selected (list), total, endpoint, q, placeholder. #}
+<form class="toolbar catalog-filter" method="get" action="{{ url_for(endpoint) }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ placeholder or 'Search by name, part number, or brand' }}" aria-label="Search products">
+  <details class="dropdown" id="category-dropdown">
+    <summary class="btn secondary">Categories{% if selected %} <span class="badge-count">{{ selected|length }}</span>{% endif %} <span aria-hidden="true">&#9662;</span></summary>
+    <div class="dropdown-panel" role="group" aria-label="Filter by category">
+      {% for c, n in categories %}
+      <label class="check">
+        <input type="checkbox" name="category" value="{{ c }}" {{ 'checked' if c in selected }}>
+        <span>{{ c }}</span><span class="count">{{ n }}</span>
+      </label>
+      {% else %}
+      <p class="muted small" style="margin:0;">No categories yet.</p>
+      {% endfor %}
+      <div class="actions" style="margin-top:10px;">
+        <button type="submit" class="small">Apply</button>
+        <a class="btn small secondary" href="{{ url_for(endpoint, q=q or None) }}">Clear</a>
+      </div>
+    </div>
+  </details>
+  <button type="submit" class="secondary">Search</button>
+</form>
+{% if selected %}
+<div class="chips">
+  <span class="muted small" style="align-self:center;">Showing:</span>
+  {% for c in selected %}
+    <a class="chip active" href="{{ url_for(endpoint, q=q or None, category=selected|reject('equalto', c)|list) }}" title="Remove {{ c }}">{{ c }} &times;</a>
+  {% endfor %}
+  <a class="chip" href="{{ url_for(endpoint, q=q or None) }}">All {{ total }}</a>
 </div>
+{% endif %}
+<script>
+  // Close the Categories dropdown when clicking anywhere outside it.
+  document.addEventListener('click', function (e) {
+    var d = document.getElementById('category-dropdown');
+    if (d && d.open && !d.contains(e.target)) d.open = false;
+  });
+</script>

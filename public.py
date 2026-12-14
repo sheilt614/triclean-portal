@@ -36,6 +36,11 @@ def _categories() -> list[str]:
     return sorted(c for (c,) in rows if c)
 
 
+def selected_categories() -> list[str]:
+    """Categories ticked in the catalog filter (?category=A&category=B)."""
+    return [c for c in dict.fromkeys(request.args.getlist("category")) if c]
+
+
 def _category_counts() -> list[tuple[str, int]]:
     """(category, number of active products), for the catalog filter."""
     rows = (db.session.query(Product.category, db.func.count(Product.id))
@@ -51,17 +56,17 @@ def home():
 
 @bp.route("/products")
 def products():
-    category = request.args.get("category") or None
+    selected = selected_categories()
     q = request.args.get("q", "").strip()
     query = Product.query.filter_by(active=True)
-    if category:
-        query = query.filter_by(category=category)
+    if selected:
+        query = query.filter(Product.category.in_(selected))
     if q:
         like = f"%{q}%"
         query = query.filter(db.or_(Product.name.ilike(like), Product.sku.ilike(like), Product.brand.ilike(like)))
     return render_template(
         "public/products.html", products=query.order_by(Product.category, Product.name).all(),
-        categories=_category_counts(), category=category, q=q,
+        categories=_category_counts(), selected=selected, q=q,
         total=Product.query.filter_by(active=True).count(),
     )
 
